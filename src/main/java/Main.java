@@ -14,15 +14,15 @@ public class Main {
             if(input.isEmpty()){
                 continue;
             }
-            String[] cmdArray = input.split("\\s+");
+            String[] cmdArray = input.split("\\s+",2);
             String cmd = cmdArray[0];
-            String[] args = Arrays.copyOfRange(cmdArray,1,cmdArray.length);
+            String args = cmdArray > 1 ? cmdArray[1].trim() : "";
             if(cmd.equals("type")){
-                if(inBuilt.contains(args[0])){
-                    System.out.println(args[0] + " is a shell builtin");
+                if(inBuilt.contains(args)){
+                    System.out.println(args + " is a shell builtin");
                 }
                 else{
-                    System.out.println(args[0] + ": not found");
+                    System.out.println(args + ": not found");
                 }
             }
             else if(cmd.equals("exit")){
