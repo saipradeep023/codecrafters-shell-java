@@ -7,15 +7,22 @@ public class Main {
         while(true){
             System.out.print("$ ");
             String cmd = scn.nextLine();
-            ArrayList<String> cmds = {"exit","type","echo"};
+            Set<String> inBuilt = new HashSet<>();
+            inBuilt.add("type");
+            inBuilt.add("exit");
+            inBuilt.add("echo");
             if(cmd.startsWith("type")){
-                System.out.println(cmd.substring(5)+" is a shell builtin");
-                continue;
+                if(inBuilt.contains(cmd.substring(5))){
+                    System.out.println(cmd.substring(5) + " is a shell builtin");
+                }
+                else{
+                    System.out.println(cmd.substring(5) + ": not found");
+                }
             }
-            if(cmd.equals("exit")){
+            else if(cmd.equals("exit")){
                 System.exit(0);
             }
-            if(cmd.startsWith("echo")){
+            else if(cmd.startsWith("echo")){
                 System.out.println(cmd.substring(5));
             }
             else{
