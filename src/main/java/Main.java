@@ -7,24 +7,17 @@ public class Main {
         Scanner scn = new Scanner(System.in);
         while(true){
             System.out.print("$ ");
-            String input = scn.nextLine().trim();
-            if(input.isEmpty()){
-                continue;
-            }
-            String[] cmdArray = input.split("\\s+",2);
-            String cmd = cmdArray[0];
-            String argscmd = cmdArray.length > 1 ? cmdArray[1].trim() : "";
-            if(cmd.equals("type")){
-                System.out.println(type(argscmd));
-            }
-            else if(cmd.equals("exit")){
-                System.exit(0);
-            }
-            else if(cmd.equals("echo")){
-                System.out.println(argscmd);
-            }
-            else{
-                System.out.println(cmd + ": command not found");
+            String command = scn.nextLine();
+
+            if (command.equals("exit")) {
+                break;
+            } else if (command.startsWith("echo")) {
+                System.out.println(command.substring(5));
+            } else if (command.startsWith("type")) {
+                String typeArg = command.substring(5);
+                System.out.println(type(typeArg));
+            } else {
+                System.out.println(command + ": command not found");
             }
         }
     }
