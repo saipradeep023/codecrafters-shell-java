@@ -32,6 +32,7 @@ public class Main {
             }
         }
 
+        boolean isBuiltIn = false;
         for (int i = 0; i < pDirectories.length; i++) {
             File file = new File(pDirectories[i], cmd);
             if (file.exists() && file.canExecute()) {
