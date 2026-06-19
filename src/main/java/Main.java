@@ -17,20 +17,20 @@ public class Main {
             }
             String[] cmdArray = input.split("\\s+",2);
             String cmd = cmdArray[0];
-            String args = cmdArray.length > 1 ? cmdArray[1].trim() : "";
+            String argscmd = cmdArray.length > 1 ? cmdArray[1].trim() : "";
             if(cmd.equals("type")){
                 if(inBuilt.contains(args)){
-                    System.out.println(args + " is a shell builtin");
+                    System.out.println(argscmd + " is a shell builtin");
                 }
                 else{
-                    System.out.println(args + ": not found");
+                    System.out.println(argscmd + ": not found");
                 }
             }
             else if(cmd.equals("exit")){
                 System.exit(0);
             }
             else if(cmd.equals("echo")){
-                System.out.println(args);
+                System.out.println(argscmd);
             }
             else{
                 System.out.println(cmd + ": command not found");
