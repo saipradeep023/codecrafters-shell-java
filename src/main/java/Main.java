@@ -19,7 +19,7 @@ public class Main {
             String cmd = cmdArray[0];
             String argscmd = cmdArray.length > 1 ? cmdArray[1].trim() : "";
             if(cmd.equals("type")){
-                if(inBuilt.contains(args)){
+                if(inBuilt.contains(argscmd)){
                     System.out.println(argscmd + " is a shell builtin");
                 }
                 else{
