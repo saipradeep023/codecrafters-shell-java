@@ -7,7 +7,7 @@ public class Main {
         while(true){
             System.out.print("$ ");
             String cmd = scn.nextLine();
-            Set<String> inBuilt = new HashSet<>();
+            HashSet<String> inBuilt = new HashSet<>();
             inBuilt.add("type");
             inBuilt.add("exit");
             inBuilt.add("echo");
