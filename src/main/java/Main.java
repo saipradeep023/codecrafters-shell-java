@@ -7,7 +7,7 @@ public class Main {
         while(true){
             System.out.print("$ ");
             String cmd = scn.nextLine();
-            if(cmd == "exit"){
+            if(cmd.equals("exit")){
                 System.exit(0);
             }
             System.out.println(cmd + ": command not found");
