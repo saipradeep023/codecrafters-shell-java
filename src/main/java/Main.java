@@ -5,10 +5,6 @@ public class Main {
     public static void main(String[] args) throws Exception {
         // TODO: Uncomment the code below to pass the first stage
         Scanner scn = new Scanner(System.in);
-        HashSet<String> inBuilt = new HashSet<>();
-            inBuilt.add("type");
-            inBuilt.add("exit");
-            inBuilt.add("echo");
         while(true){
             System.out.print("$ ");
             String input = scn.nextLine().trim();
@@ -19,12 +15,7 @@ public class Main {
             String cmd = cmdArray[0];
             String argscmd = cmdArray.length > 1 ? cmdArray[1].trim() : "";
             if(cmd.equals("type")){
-                if(inBuilt.contains(argscmd)){
-                    System.out.println(argscmd + " is a shell builtin");
-                }
-                else{
-                    System.out.println(argscmd + ": not found");
-                }
+                System.out.println(type(argscmd));
             }
             else if(cmd.equals("exit")){
                 System.exit(0);
@@ -36,5 +27,25 @@ public class Main {
                 System.out.println(cmd + ": command not found");
             }
         }
+    }
+    public static String type(String cmd){
+        String[] commands = {"exit", "echo", "type"};
+        String path = System.getenv("PATH");
+        String[] pDirectories = path.split(":");
+
+        for (int i = 0; i < commands.length; i++) {
+            if (commands[i].equals(cmd)) {
+                return cmd + " is a shell builtin";
+            }
+        }
+
+        for (int i = 0; i < pDirectories.length; i++) {
+            File file = new File(pDirectories[i], cmd);
+            if (file.exists() && file.canExecute()) {
+                return cmd + " is " + file.getAbsolutePath();
+            }
+        }
+
+        return cmd + ": not found";
     }
 }
