@@ -16,7 +16,7 @@ public class Main {
             }
             String[] cmdArray = input.split("\\s+",2);
             String cmd = cmdArray[0];
-            String args = cmdArray > 1 ? cmdArray[1].trim() : "";
+            String args = cmdArray.length > 1 ? cmdArray[1].trim() : "";
             if(cmd.equals("type")){
                 if(inBuilt.contains(args)){
                     System.out.println(args + " is a shell builtin");
@@ -29,7 +29,7 @@ public class Main {
                 System.exit(0);
             }
             else if(cmd.equals("echo")){
-                System.out.println(cmd.substring(5));
+                System.out.println(args);
             }
             else{
                 System.out.println(cmd + ": command not found");
