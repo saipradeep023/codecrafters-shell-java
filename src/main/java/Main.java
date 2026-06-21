@@ -91,7 +91,6 @@ public class Main {
         List<Job> jobsList = new ArrayList<>();
 
         while(true){
-            // Reap jobs before every prompt
             List<String> reapedBeforePrompt = new ArrayList<>();
             reapJobs(jobsList, reapedBeforePrompt);
             for (String s : reapedBeforePrompt) {
@@ -295,14 +294,8 @@ public class Main {
             else if(cmd.equals("jobs")){
                 if (redirectErrorFile != null) initErrorFile(redirectErrorFile, appendError);
                 
-                // Reap dynamically inside jobs
-                List<String> reapedInJobs = new ArrayList<>();
-                reapJobs(jobsList, reapedInJobs);
-                
+                List<Job> toRemove = new ArrayList<>();
                 StringBuilder output = new StringBuilder();
-                for (String s : reapedInJobs) {
-                    output.append(s).append("\n");
-                }
                 
                 for (int i = 0; i < jobsList.size(); i++) {
                     Job j = jobsList.get(i);
@@ -312,17 +305,24 @@ public class Main {
                     } else if (i == jobsList.size() - 2) {
                         marker = '-';
                     }
-                    output.append(String.format("[%d]%c  Running                 %s", j.id, marker, j.command));
+                    
+                    if (!j.process.isAlive()) {
+                        String cmdStr = j.command;
+                        if (cmdStr.endsWith("&")) {
+                            cmdStr = cmdStr.substring(0, cmdStr.length() - 1).trim();
+                        }
+                        output.append(String.format("[%d]%c  Done                    %s", j.id, marker, cmdStr));
+                        toRemove.add(j);
+                    } else {
+                        output.append(String.format("[%d]%c  Running                 %s", j.id, marker, j.command));
+                    }
+                    
                     if (i < jobsList.size() - 1) {
                         output.append("\n");
                     }
                 }
                 
                 String finalOutput = output.toString();
-                if (finalOutput.endsWith("\n")) {
-                    finalOutput = finalOutput.substring(0, finalOutput.length() - 1);
-                }
-                
                 if (!finalOutput.isEmpty()) {
                     printOutput(finalOutput, redirectOutputFile, appendOutput);
                 } else if (redirectOutputFile != null) {
@@ -335,6 +335,8 @@ public class Main {
                         }
                     } catch (Exception e) {}
                 }
+                
+                jobsList.removeAll(toRemove);
             }
             else{
                 String pathEnv = System.getenv("PATH");
@@ -390,7 +392,6 @@ public class Main {
                         Process process = pb.start();
                         if (runInBackground) {
                             System.out.println("[" + jobCounter + "] " + process.pid());
-                            // Store the full exact user input in j.command, but remove it for 'Done' print
                             jobsList.add(new Job(jobCounter, process.pid(), jobCommand, "Running", process));
                             jobCounter++;
                         } else {
