@@ -266,34 +266,46 @@ public class Main {
             }
             else if(cmd.equals("jobs")){
                 if (redirectErrorFile != null) initErrorFile(redirectErrorFile, appendError);
-                if (jobsList.isEmpty()) {
-                    if (redirectOutputFile != null) {
-                        try {
-                            File f = new File(redirectOutputFile);
-                            if (f.getParentFile() != null) f.getParentFile().mkdirs();
-                            StandardOpenOption opt = appendOutput ? StandardOpenOption.APPEND : StandardOpenOption.TRUNCATE_EXISTING;
-                            if (!appendOutput || !f.exists()) {
-                                Files.writeString(f.toPath(), "", StandardOpenOption.CREATE, opt);
-                            }
-                        } catch (Exception e) {}
+                
+                List<Job> toRemove = new ArrayList<>();
+                StringBuilder output = new StringBuilder();
+                
+                for (int i = 0; i < jobsList.size(); i++) {
+                    Job j = jobsList.get(i);
+                    if (!j.process.isAlive()) {
+                        j.status = "Done";
+                        toRemove.add(j);
                     }
-                } else {
-                    StringBuilder output = new StringBuilder();
-                    for (int i = 0; i < jobsList.size(); i++) {
-                        Job j = jobsList.get(i);
-                        char marker = ' ';
-                        if (i == jobsList.size() - 1) {
-                            marker = '+';
-                        } else if (i == jobsList.size() - 2) {
-                            marker = '-';
-                        }
-                        output.append(String.format("[%d]%c  Running                 %s", j.id, marker, j.command));
-                        if (i < jobsList.size() - 1) {
-                            output.append("\n");
-                        }
+                    
+                    char marker = ' ';
+                    if (i == jobsList.size() - 1) {
+                        marker = '+';
+                    } else if (i == jobsList.size() - 2) {
+                        marker = '-';
                     }
-                    printOutput(output.toString(), redirectOutputFile, appendOutput);
+                    
+                    String statusStr = j.status.equals("Done") ? "Done                    " : "Running                 ";
+                    output.append(String.format("[%d]%c  %s%s", j.id, marker, statusStr, j.command));
+                    
+                    if (i < jobsList.size() - 1) {
+                        output.append("\n");
+                    }
                 }
+                
+                if (output.length() > 0) {
+                    printOutput(output.toString(), redirectOutputFile, appendOutput);
+                } else if (redirectOutputFile != null) {
+                    try {
+                        File f = new File(redirectOutputFile);
+                        if (f.getParentFile() != null) f.getParentFile().mkdirs();
+                        StandardOpenOption opt = appendOutput ? StandardOpenOption.APPEND : StandardOpenOption.TRUNCATE_EXISTING;
+                        if (!appendOutput || !f.exists()) {
+                            Files.writeString(f.toPath(), "", StandardOpenOption.CREATE, opt);
+                        }
+                    } catch (Exception e) {}
+                }
+                
+                jobsList.removeAll(toRemove);
             }
             else{
                 String pathEnv = System.getenv("PATH");
