@@ -87,7 +87,6 @@ public class Main {
         inBuilt.add("jobs");
 
         String currentDir = Paths.get("").toAbsolutePath().toString();
-        int jobCounter = 1;
         List<Job> jobsList = new ArrayList<>();
 
         while(true){
@@ -294,8 +293,13 @@ public class Main {
             else if(cmd.equals("jobs")){
                 if (redirectErrorFile != null) initErrorFile(redirectErrorFile, appendError);
                 
-                List<Job> toRemove = new ArrayList<>();
+                List<String> reapedInJobs = new ArrayList<>();
+                reapJobs(jobsList, reapedInJobs);
+                
                 StringBuilder output = new StringBuilder();
+                for (String s : reapedInJobs) {
+                    output.append(s).append("\n");
+                }
                 
                 for (int i = 0; i < jobsList.size(); i++) {
                     Job j = jobsList.get(i);
@@ -305,24 +309,17 @@ public class Main {
                     } else if (i == jobsList.size() - 2) {
                         marker = '-';
                     }
-                    
-                    if (!j.process.isAlive()) {
-                        String cmdStr = j.command;
-                        if (cmdStr.endsWith("&")) {
-                            cmdStr = cmdStr.substring(0, cmdStr.length() - 1).trim();
-                        }
-                        output.append(String.format("[%d]%c  Done                    %s", j.id, marker, cmdStr));
-                        toRemove.add(j);
-                    } else {
-                        output.append(String.format("[%d]%c  Running                 %s", j.id, marker, j.command));
-                    }
-                    
+                    output.append(String.format("[%d]%c  Running                 %s", j.id, marker, j.command));
                     if (i < jobsList.size() - 1) {
                         output.append("\n");
                     }
                 }
                 
                 String finalOutput = output.toString();
+                if (finalOutput.endsWith("\n")) {
+                    finalOutput = finalOutput.substring(0, finalOutput.length() - 1);
+                }
+                
                 if (!finalOutput.isEmpty()) {
                     printOutput(finalOutput, redirectOutputFile, appendOutput);
                 } else if (redirectOutputFile != null) {
@@ -335,8 +332,6 @@ public class Main {
                         }
                     } catch (Exception e) {}
                 }
-                
-                jobsList.removeAll(toRemove);
             }
             else{
                 String pathEnv = System.getenv("PATH");
@@ -391,9 +386,18 @@ public class Main {
                         
                         Process process = pb.start();
                         if (runInBackground) {
-                            System.out.println("[" + jobCounter + "] " + process.pid());
-                            jobsList.add(new Job(jobCounter, process.pid(), jobCommand, "Running", process));
-                            jobCounter++;
+                            int newJobId = 1;
+                            if (!jobsList.isEmpty()) {
+                                int maxId = 0;
+                                for (Job j : jobsList) {
+                                    if (j.id > maxId) {
+                                        maxId = j.id;
+                                    }
+                                }
+                                newJobId = maxId + 1;
+                            }
+                            System.out.println("[" + newJobId + "] " + process.pid());
+                            jobsList.add(new Job(newJobId, process.pid(), jobCommand, "Running", process));
                         } else {
                             process.waitFor();
                         }
