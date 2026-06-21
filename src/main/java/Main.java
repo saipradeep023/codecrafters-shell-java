@@ -29,15 +29,19 @@ public class Main {
             List<String> argsList = new ArrayList<>();
             StringBuilder currentArg = new StringBuilder();
             boolean inSingleQuotes = false;
+            boolean inDoubleQuotes = false;
             boolean inArg = false;
 
             for (int i = 0; i < input.length(); i++) {
                 char c = input.charAt(i);
 
-                if (c == '\'') {
+                if (c == '\'' && !inDoubleQuotes) {
                     inSingleQuotes = !inSingleQuotes;
                     inArg = true;
-                } else if (Character.isWhitespace(c) && !inSingleQuotes) {
+                } else if (c == '"' && !inSingleQuotes) {
+                    inDoubleQuotes = !inDoubleQuotes;
+                    inArg = true;
+                } else if (Character.isWhitespace(c) && !inSingleQuotes && !inDoubleQuotes) {
                     if (inArg) {
                         argsList.add(currentArg.toString());
                         currentArg.setLength(0);
