@@ -1,6 +1,7 @@
 import java.util.Scanner;
 import java.util.HashSet;
 import java.io.File;
+import java.nio.file.Paths;
 
 public class Main {
     public static void main(String[] args) throws Exception {
@@ -9,6 +10,7 @@ public class Main {
         inBuilt.add("type");
         inBuilt.add("exit");
         inBuilt.add("echo");
+        inBuilt.add("pwd");
 
         while(true){
             System.out.print("$ ");
@@ -50,6 +52,9 @@ public class Main {
             }
             else if(cmd.equals("echo")){
                 System.out.println(argscmd);
+            }
+            else if(cmd.equals("pwd")){
+                System.out.println(Paths.get("").toAbsolutePath().toString());
             }
             else{
                 String pathEnv = System.getenv("PATH");
