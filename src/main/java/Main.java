@@ -30,12 +30,20 @@ public class Main {
             StringBuilder currentArg = new StringBuilder();
             boolean inSingleQuotes = false;
             boolean inDoubleQuotes = false;
+            boolean isEscaped = false;
             boolean inArg = false;
 
             for (int i = 0; i < input.length(); i++) {
                 char c = input.charAt(i);
 
-                if (c == '\'' && !inDoubleQuotes) {
+                if (isEscaped) {
+                    currentArg.append(c);
+                    isEscaped = false;
+                    inArg = true;
+                } else if (c == '\\' && !inSingleQuotes && !inDoubleQuotes) {
+                    isEscaped = true;
+                    inArg = true;
+                } else if (c == '\'' && !inDoubleQuotes) {
                     inSingleQuotes = !inSingleQuotes;
                     inArg = true;
                 } else if (c == '"' && !inSingleQuotes) {
