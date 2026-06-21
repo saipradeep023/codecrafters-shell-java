@@ -48,6 +48,7 @@ public class Main {
         inBuilt.add("echo");
         inBuilt.add("pwd");
         inBuilt.add("cd");
+        inBuilt.add("jobs");
 
         String currentDir = Paths.get("").toAbsolutePath().toString();
 
@@ -135,6 +136,7 @@ public class Main {
             String redirectErrorFile = null;
             boolean appendOutput = false;
             boolean appendError = false;
+            boolean runInBackground = false;
             List<String> commandArgs = new ArrayList<>();
             
             for (int i = 0; i < argsList.size(); i++) {
@@ -155,6 +157,8 @@ public class Main {
                     redirectErrorFile = argsList.get(i + 1);
                     appendError = true;
                     i++;
+                } else if (arg.equals("&") && i == argsList.size() - 1) {
+                    runInBackground = true;
                 } else {
                     commandArgs.add(arg);
                 }
@@ -239,6 +243,19 @@ public class Main {
                     }
                 }
             }
+            else if(cmd.equals("jobs")){
+                if (redirectErrorFile != null) initErrorFile(redirectErrorFile, appendError);
+                if (redirectOutputFile != null) {
+                    try {
+                        File f = new File(redirectOutputFile);
+                        if (f.getParentFile() != null) f.getParentFile().mkdirs();
+                        StandardOpenOption opt = appendOutput ? StandardOpenOption.APPEND : StandardOpenOption.TRUNCATE_EXISTING;
+                        if (!appendOutput || !f.exists()) {
+                            Files.writeString(f.toPath(), "", StandardOpenOption.CREATE, opt);
+                        }
+                    } catch (Exception e) {}
+                }
+            }
             else{
                 String pathEnv = System.getenv("PATH");
                 boolean found = false;
@@ -291,7 +308,9 @@ public class Main {
                         pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                         
                         Process process = pb.start();
-                        process.waitFor();
+                        if (!runInBackground) {
+                            process.waitFor();
+                        }
                     } catch (Exception e) {
                     }
                 } else {
