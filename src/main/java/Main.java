@@ -25,13 +25,17 @@ public class Main {
         }
     }
 
-    private static void createEmptyFile(String filePath) {
+    private static void initErrorFile(String filePath, boolean append) {
         try {
             File f = new File(filePath);
             if (f.getParentFile() != null) {
                 f.getParentFile().mkdirs();
             }
-            Files.writeString(f.toPath(), "", StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+            if (!append) {
+                Files.writeString(f.toPath(), "", StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+            } else if (!f.exists()) {
+                Files.writeString(f.toPath(), "", StandardOpenOption.CREATE);
+            }
         } catch (Exception e) {
         }
     }
@@ -130,6 +134,7 @@ public class Main {
             String redirectOutputFile = null;
             String redirectErrorFile = null;
             boolean appendOutput = false;
+            boolean appendError = false;
             List<String> commandArgs = new ArrayList<>();
             
             for (int i = 0; i < argsList.size(); i++) {
@@ -144,6 +149,11 @@ public class Main {
                     i++; 
                 } else if (arg.equals("2>") && i + 1 < argsList.size()) {
                     redirectErrorFile = argsList.get(i + 1);
+                    appendError = false;
+                    i++;
+                } else if (arg.equals("2>>") && i + 1 < argsList.size()) {
+                    redirectErrorFile = argsList.get(i + 1);
+                    appendError = true;
                     i++;
                 } else {
                     commandArgs.add(arg);
@@ -158,7 +168,7 @@ public class Main {
             String argscmd = commandArgs.size() > 1 ? commandArgs.get(1) : "";
 
             if(cmd.equals("type")){
-                if (redirectErrorFile != null) createEmptyFile(redirectErrorFile);
+                if (redirectErrorFile != null) initErrorFile(redirectErrorFile, appendError);
                 String output = "";
                 if(inBuilt.contains(argscmd)){
                     output = argscmd + " is a shell builtin";
@@ -189,15 +199,15 @@ public class Main {
                 System.exit(0);
             }
             else if(cmd.equals("echo")){
-                if (redirectErrorFile != null) createEmptyFile(redirectErrorFile);
+                if (redirectErrorFile != null) initErrorFile(redirectErrorFile, appendError);
                 printOutput(String.join(" ", commandArgs.subList(1, commandArgs.size())), redirectOutputFile, appendOutput);
             }
             else if(cmd.equals("pwd")){
-                if (redirectErrorFile != null) createEmptyFile(redirectErrorFile);
+                if (redirectErrorFile != null) initErrorFile(redirectErrorFile, appendError);
                 printOutput(currentDir, redirectOutputFile, appendOutput);
             }
             else if(cmd.equals("cd")){
-                if (redirectErrorFile != null) createEmptyFile(redirectErrorFile);
+                if (redirectErrorFile != null) initErrorFile(redirectErrorFile, appendError);
                 String pathStr = argscmd;
                 
                 if (pathStr.startsWith("~")) {
@@ -221,7 +231,8 @@ public class Main {
                     String errText = "cd: " + argscmd + ": No such file or directory";
                     if (redirectErrorFile != null) {
                         try {
-                            Files.writeString(Paths.get(redirectErrorFile), errText + "\n", StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+                            StandardOpenOption opt = appendError ? StandardOpenOption.APPEND : StandardOpenOption.TRUNCATE_EXISTING;
+                            Files.writeString(Paths.get(redirectErrorFile), errText + "\n", StandardOpenOption.CREATE, opt);
                         } catch (Exception e) {}
                     } else {
                         System.out.println(errText);
@@ -268,7 +279,11 @@ public class Main {
                             if (f.getParentFile() != null) {
                                 f.getParentFile().mkdirs();
                             }
-                            pb.redirectError(f);
+                            if (appendError) {
+                                pb.redirectError(ProcessBuilder.Redirect.appendTo(f));
+                            } else {
+                                pb.redirectError(f);
+                            }
                         } else {
                             pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                         }
@@ -280,7 +295,7 @@ public class Main {
                     } catch (Exception e) {
                     }
                 } else {
-                    if (redirectErrorFile != null) createEmptyFile(redirectErrorFile);
+                    if (redirectErrorFile != null) initErrorFile(redirectErrorFile, appendError);
                     System.out.println(cmd + ": command not found");
                 }
             }
