@@ -24,6 +24,17 @@ public class Main {
         }
     }
 
+    private static void createEmptyFile(String filePath) {
+        try {
+            File f = new File(filePath);
+            if (f.getParentFile() != null) {
+                f.getParentFile().mkdirs();
+            }
+            Files.writeString(f.toPath(), "", StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+        } catch (Exception e) {
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         Scanner scn = new Scanner(System.in);
         HashSet<String> inBuilt = new HashSet<>();
@@ -115,13 +126,17 @@ public class Main {
                 continue;
             }
 
-            String redirectFile = null;
+            String redirectOutputFile = null;
+            String redirectErrorFile = null;
             List<String> commandArgs = new ArrayList<>();
             for (int i = 0; i < argsList.size(); i++) {
                 String arg = argsList.get(i);
                 if ((arg.equals(">") || arg.equals("1>")) && i + 1 < argsList.size()) {
-                    redirectFile = argsList.get(i + 1);
+                    redirectOutputFile = argsList.get(i + 1);
                     i++; 
+                } else if (arg.equals("2>") && i + 1 < argsList.size()) {
+                    redirectErrorFile = argsList.get(i + 1);
+                    i++;
                 } else {
                     commandArgs.add(arg);
                 }
@@ -135,6 +150,7 @@ public class Main {
             String argscmd = commandArgs.size() > 1 ? commandArgs.get(1) : "";
 
             if(cmd.equals("type")){
+                if (redirectErrorFile != null) createEmptyFile(redirectErrorFile);
                 String output = "";
                 if(inBuilt.contains(argscmd)){
                     output = argscmd + " is a shell builtin";
@@ -159,18 +175,21 @@ public class Main {
                         output = argscmd + ": not found";
                     }
                 }
-                printOutput(output, redirectFile);
+                printOutput(output, redirectOutputFile);
             }
             else if(cmd.equals("exit")){
                 System.exit(0);
             }
             else if(cmd.equals("echo")){
-                printOutput(String.join(" ", commandArgs.subList(1, commandArgs.size())), redirectFile);
+                if (redirectErrorFile != null) createEmptyFile(redirectErrorFile);
+                printOutput(String.join(" ", commandArgs.subList(1, commandArgs.size())), redirectOutputFile);
             }
             else if(cmd.equals("pwd")){
-                printOutput(currentDir, redirectFile);
+                if (redirectErrorFile != null) createEmptyFile(redirectErrorFile);
+                printOutput(currentDir, redirectOutputFile);
             }
             else if(cmd.equals("cd")){
+                if (redirectErrorFile != null) createEmptyFile(redirectErrorFile);
                 String pathStr = argscmd;
                 
                 if (pathStr.startsWith("~")) {
@@ -191,7 +210,14 @@ public class Main {
                 if (Files.exists(resolvedPath) && Files.isDirectory(resolvedPath)) {
                     currentDir = resolvedPath.toAbsolutePath().toString();
                 } else {
-                    System.out.println("cd: " + argscmd + ": No such file or directory");
+                    String errText = "cd: " + argscmd + ": No such file or directory";
+                    if (redirectErrorFile != null) {
+                        try {
+                            Files.writeString(Paths.get(redirectErrorFile), errText + "\n", StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+                        } catch (Exception e) {}
+                    } else {
+                        System.out.println(errText);
+                    }
                 }
             }
             else{
@@ -215,8 +241,8 @@ public class Main {
                         ProcessBuilder pb = new ProcessBuilder(execArgs);
                         pb.directory(new File(currentDir));
                         
-                        if (redirectFile != null) {
-                            File f = new File(redirectFile);
+                        if (redirectOutputFile != null) {
+                            File f = new File(redirectOutputFile);
                             if (f.getParentFile() != null) {
                                 f.getParentFile().mkdirs();
                             }
@@ -225,7 +251,16 @@ public class Main {
                             pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                         }
                         
-                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                        if (redirectErrorFile != null) {
+                            File f = new File(redirectErrorFile);
+                            if (f.getParentFile() != null) {
+                                f.getParentFile().mkdirs();
+                            }
+                            pb.redirectError(f);
+                        } else {
+                            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                        }
+                        
                         pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                         
                         Process process = pb.start();
@@ -233,6 +268,7 @@ public class Main {
                     } catch (Exception e) {
                     }
                 } else {
+                    if (redirectErrorFile != null) createEmptyFile(redirectErrorFile);
                     System.out.println(cmd + ": command not found");
                 }
             }
