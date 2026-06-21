@@ -1,5 +1,7 @@
 import java.util.Scanner;
 import java.util.HashSet;
+import java.util.List;
+import java.util.ArrayList;
 import java.io.File;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -15,7 +17,6 @@ public class Main {
         inBuilt.add("pwd");
         inBuilt.add("cd");
 
-        // Maintain the current working directory explicitly
         String currentDir = Paths.get("").toAbsolutePath().toString();
 
         while(true){
@@ -24,9 +25,39 @@ public class Main {
             if(input.isEmpty()){
                 continue;
             }
-            String[] cmdArray = input.split("\\s+",2);
-            String cmd = cmdArray[0];
-            String argscmd = cmdArray.length > 1 ? cmdArray[1].trim() : "";
+
+            List<String> argsList = new ArrayList<>();
+            StringBuilder currentArg = new StringBuilder();
+            boolean inSingleQuotes = false;
+            boolean inArg = false;
+
+            for (int i = 0; i < input.length(); i++) {
+                char c = input.charAt(i);
+
+                if (c == '\'') {
+                    inSingleQuotes = !inSingleQuotes;
+                    inArg = true;
+                } else if (Character.isWhitespace(c) && !inSingleQuotes) {
+                    if (inArg) {
+                        argsList.add(currentArg.toString());
+                        currentArg.setLength(0);
+                        inArg = false;
+                    }
+                } else {
+                    currentArg.append(c);
+                    inArg = true;
+                }
+            }
+            if (inArg) {
+                argsList.add(currentArg.toString());
+            }
+
+            if (argsList.isEmpty()) {
+                continue;
+            }
+
+            String cmd = argsList.get(0);
+            String argscmd = argsList.size() > 1 ? argsList.get(1) : "";
 
             if(cmd.equals("type")){
                 if(inBuilt.contains(argscmd)){
@@ -57,7 +88,7 @@ public class Main {
                 System.exit(0);
             }
             else if(cmd.equals("echo")){
-                System.out.println(argscmd);
+                System.out.println(String.join(" ", argsList.subList(1, argsList.size())));
             }
             else if(cmd.equals("pwd")){
                 System.out.println(currentDir);
@@ -65,7 +96,6 @@ public class Main {
             else if(cmd.equals("cd")){
                 String pathStr = argscmd;
                 
-                // Handle the ~ character for home directory
                 if (pathStr.startsWith("~")) {
                     String homeDir = System.getenv("HOME");
                     if (homeDir == null) {
@@ -78,7 +108,7 @@ public class Main {
                 if (Paths.get(pathStr).isAbsolute()) {
                     resolvedPath = Paths.get(pathStr).normalize();
                 } else {
-                    resolvedPath = Paths.get(currentDir, pathStr).normalize();
+                    resolvedPath = Paths.get(currentDir).resolve(pathStr).normalize();
                 }
 
                 if (Files.exists(resolvedPath) && Files.isDirectory(resolvedPath)) {
@@ -104,9 +134,8 @@ public class Main {
 
                 if (found) {
                     try {
-                        String[] execArgs = input.split("\\s+");
+                        String[] execArgs = argsList.toArray(new String[0]);
                         ProcessBuilder pb = new ProcessBuilder(execArgs);
-                        // Make sure the subprocess executes in our maintained working directory
                         pb.directory(new File(currentDir));
                         pb.inheritIO();
                         Process process = pb.start();
