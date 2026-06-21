@@ -151,9 +151,13 @@ public class Main {
             }
 
             boolean runInBackground = false;
+            String jobCommand = input;
             if (argsList.get(argsList.size() - 1).equals("&")) {
                 runInBackground = true;
                 argsList.remove(argsList.size() - 1);
+                if (jobCommand.endsWith("&")) {
+                    jobCommand = jobCommand.substring(0, jobCommand.length() - 1).trim();
+                }
             }
 
             String redirectOutputFile = null;
@@ -361,7 +365,7 @@ public class Main {
                         Process process = pb.start();
                         if (runInBackground) {
                             System.out.println("[" + jobCounter + "] " + process.pid());
-                            jobsList.add(new Job(jobCounter, process.pid(), input, "Running", process));
+                            jobsList.add(new Job(jobCounter, process.pid(), jobCommand, "Running", process));
                             jobCounter++;
                         } else {
                             process.waitFor();
