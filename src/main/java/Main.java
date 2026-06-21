@@ -54,14 +54,12 @@ public class Main {
             else{
                 String pathEnv = System.getenv("PATH");
                 boolean found = false;
-                String absPath = null;
 
                 if (pathEnv != null) {
                     String[] paths = pathEnv.split(File.pathSeparator);
                     for (String dir : paths) {
                         File file = new File(dir, cmd);
                         if (file.exists() && file.isFile() && file.canExecute()) {
-                            absPath = file.getAbsolutePath();
                             found = true;
                             break;
                         }
@@ -71,7 +69,6 @@ public class Main {
                 if (found) {
                     try {
                         String[] execArgs = input.split("\\s+");
-                        execArgs[0] = absPath;
                         ProcessBuilder pb = new ProcessBuilder(execArgs);
                         pb.inheritIO();
                         Process process = pb.start();
