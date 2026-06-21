@@ -63,6 +63,22 @@ public class Main {
         }
     }
 
+    static void reapJobs(List<Job> jobsList, List<String> reapedLines) {
+        List<Job> toRemove = new ArrayList<>();
+        for (int i = 0; i < jobsList.size(); i++) {
+            Job j = jobsList.get(i);
+            if (j.process != null && !j.process.isAlive()) {
+                char marker = ' ';
+                if (i == jobsList.size() - 1) marker = '+';
+                else if (i == jobsList.size() - 2) marker = '-';
+                
+                reapedLines.add(String.format("[%d]%c  Done                    %s", j.id, marker, j.command));
+                toRemove.add(j);
+            }
+        }
+        jobsList.removeAll(toRemove);
+    }
+
     private static void pump(InputStream in, OutputStream out) {
         try {
             byte[] buf = new byte[8192];
@@ -86,32 +102,24 @@ public class Main {
         inBuilt.add("jobs");
 
         String[] curDir = { Paths.get("").toAbsolutePath().toString() };
-        // Use CopyOnWriteArrayList to prevent ConcurrentModificationException in background pipelines
         List<Job> jobsList = new CopyOnWriteArrayList<>();
 
         while(true){
-            List<Job> toRemovePrompt = new ArrayList<>();
-            for (int i = 0; i < jobsList.size(); i++) {
-                Job j = jobsList.get(i);
-                if (j.process != null && !j.process.isAlive()) {
-                    char marker = ' ';
-                    if (i == jobsList.size() - 1) marker = '+';
-                    else if (i == jobsList.size() - 2) marker = '-';
-                    
-                    String cmdStr = j.command.trim();
-                    if (cmdStr.endsWith("&")) {
-                        cmdStr = cmdStr.substring(0, cmdStr.length() - 1).trim();
-                    }
-                    System.out.println(String.format("[%d]%c  Done                    %s", j.id, marker, cmdStr));
-                    toRemovePrompt.add(j);
-                }
+            List<String> reapedBeforePrompt = new ArrayList<>();
+            reapJobs(jobsList, reapedBeforePrompt);
+            for (String s : reapedBeforePrompt) {
+                System.out.println(s);
             }
-            jobsList.removeAll(toRemovePrompt);
 
             System.out.print("$ ");
             String input = scn.nextLine().trim();
             if(input.isEmpty()){
                 continue;
+            }
+
+            String jobCommand = input;
+            if (jobCommand.endsWith("&")) {
+                jobCommand = jobCommand.substring(0, jobCommand.length() - 1).trim();
             }
 
             List<List<String>> pipelineArgs = new ArrayList<>();
@@ -201,7 +209,6 @@ public class Main {
 
             List<String> lastCmdArgs = pipelineArgs.get(pipelineArgs.size() - 1);
             boolean runInBackground = false;
-            String jobCommand = input;
             if (!lastCmdArgs.isEmpty() && lastCmdArgs.get(lastCmdArgs.size() - 1).equals("&")) {
                 runInBackground = true;
                 lastCmdArgs.remove(lastCmdArgs.size() - 1);
@@ -322,13 +329,8 @@ public class Main {
                         if (i == jobsList.size() - 1) marker = '+';
                         else if (i == jobsList.size() - 2) marker = '-';
                         
-                        // Check status inline, append linearly by ID.
                         if (j.process != null && !j.process.isAlive()) {
-                            String cmdStr = j.command.trim();
-                            if (cmdStr.endsWith("&")) {
-                                cmdStr = cmdStr.substring(0, cmdStr.length() - 1).trim();
-                            }
-                            output.append(String.format("[%d]%c  Done                    %s", j.id, marker, cmdStr));
+                            output.append(String.format("[%d]%c  Done                    %s", j.id, marker, j.command));
                             toRemoveJobs.add(j);
                         } else {
                             output.append(String.format("[%d]%c  Running                 %s", j.id, marker, j.command));
@@ -521,11 +523,7 @@ public class Main {
                                         else if (i == jobsList.size() - 2) marker = '-';
                                         
                                         if (j.process != null && !j.process.isAlive()) {
-                                            String cmdStr = j.command.trim();
-                                            if (cmdStr.endsWith("&")) {
-                                                cmdStr = cmdStr.substring(0, cmdStr.length() - 1).trim();
-                                            }
-                                            outWriter.println(String.format("[%d]%c  Done                    %s", j.id, marker, cmdStr));
+                                            outWriter.println(String.format("[%d]%c  Done                    %s", j.id, marker, j.command));
                                             toRemoveJobs.add(j);
                                         } else {
                                             outWriter.println(String.format("[%d]%c  Running                 %s", j.id, marker, j.command));
