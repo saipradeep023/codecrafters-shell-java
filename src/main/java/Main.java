@@ -281,7 +281,13 @@ public class Main {
                     StringBuilder output = new StringBuilder();
                     for (int i = 0; i < jobsList.size(); i++) {
                         Job j = jobsList.get(i);
-                        output.append(String.format("[%d]+  Running                 %s", j.id, j.command));
+                        char marker = ' ';
+                        if (i == jobsList.size() - 1) {
+                            marker = '+';
+                        } else if (i == jobsList.size() - 2) {
+                            marker = '-';
+                        }
+                        output.append(String.format("[%d]%c  Running                 %s", j.id, marker, j.command));
                         if (i < jobsList.size() - 1) {
                             output.append("\n");
                         }
