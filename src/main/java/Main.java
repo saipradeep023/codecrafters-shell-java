@@ -40,17 +40,48 @@ public class Main {
                     currentArg.append(c);
                     isEscaped = false;
                     inArg = true;
-                } else if (c == '\\' && !inSingleQuotes && !inDoubleQuotes) {
-                    isEscaped = true;
-                    inArg = true;
-                } else if (c == '\'' && !inDoubleQuotes) {
-                    inSingleQuotes = !inSingleQuotes;
-                    inArg = true;
-                } else if (c == '"' && !inSingleQuotes) {
-                    inDoubleQuotes = !inDoubleQuotes;
-                    inArg = true;
-                } else if (Character.isWhitespace(c) && !inSingleQuotes && !inDoubleQuotes) {
-                    if (inArg) {
+                } else if (c == '\\') {
+                    if (inSingleQuotes) {
+                        currentArg.append(c);
+                        inArg = true;
+                    } else if (inDoubleQuotes) {
+                        if (i + 1 < input.length()) {
+                            char next = input.charAt(i + 1);
+                            if (next == '"' || next == '\\' || next == '$' || next == '`' || next == '\n') {
+                                currentArg.append(next);
+                                i++; 
+                            } else {
+                                currentArg.append(c);
+                            }
+                        } else {
+                            currentArg.append(c);
+                        }
+                        inArg = true;
+                    } else {
+                        isEscaped = true;
+                        inArg = true;
+                    }
+                } else if (c == '\'') {
+                    if (!inDoubleQuotes) {
+                        inSingleQuotes = !inSingleQuotes;
+                        inArg = true;
+                    } else {
+                        currentArg.append(c);
+                        inArg = true;
+                    }
+                } else if (c == '"') {
+                    if (!inSingleQuotes) {
+                        inDoubleQuotes = !inDoubleQuotes;
+                        inArg = true;
+                    } else {
+                        currentArg.append(c);
+                        inArg = true;
+                    }
+                } else if (Character.isWhitespace(c)) {
+                    if (inSingleQuotes || inDoubleQuotes) {
+                        currentArg.append(c);
+                        inArg = true;
+                    } else if (inArg) {
                         argsList.add(currentArg.toString());
                         currentArg.setLength(0);
                         inArg = false;
