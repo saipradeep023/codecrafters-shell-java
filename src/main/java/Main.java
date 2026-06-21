@@ -9,6 +9,22 @@ import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 
 public class Main {
+    static class Job {
+        int id;
+        long pid;
+        String command;
+        String status;
+        Process process;
+
+        Job(int id, long pid, String command, String status, Process process) {
+            this.id = id;
+            this.pid = pid;
+            this.command = command;
+            this.status = status;
+            this.process = process;
+        }
+    }
+
     private static void printOutput(String text, String redirectFile, boolean append) {
         if (redirectFile != null) {
             try {
@@ -52,6 +68,7 @@ public class Main {
 
         String currentDir = Paths.get("").toAbsolutePath().toString();
         int jobCounter = 1;
+        List<Job> jobsList = new ArrayList<>();
 
         while(true){
             System.out.print("$ ");
@@ -249,15 +266,27 @@ public class Main {
             }
             else if(cmd.equals("jobs")){
                 if (redirectErrorFile != null) initErrorFile(redirectErrorFile, appendError);
-                if (redirectOutputFile != null) {
-                    try {
-                        File f = new File(redirectOutputFile);
-                        if (f.getParentFile() != null) f.getParentFile().mkdirs();
-                        StandardOpenOption opt = appendOutput ? StandardOpenOption.APPEND : StandardOpenOption.TRUNCATE_EXISTING;
-                        if (!appendOutput || !f.exists()) {
-                            Files.writeString(f.toPath(), "", StandardOpenOption.CREATE, opt);
+                if (jobsList.isEmpty()) {
+                    if (redirectOutputFile != null) {
+                        try {
+                            File f = new File(redirectOutputFile);
+                            if (f.getParentFile() != null) f.getParentFile().mkdirs();
+                            StandardOpenOption opt = appendOutput ? StandardOpenOption.APPEND : StandardOpenOption.TRUNCATE_EXISTING;
+                            if (!appendOutput || !f.exists()) {
+                                Files.writeString(f.toPath(), "", StandardOpenOption.CREATE, opt);
+                            }
+                        } catch (Exception e) {}
+                    }
+                } else {
+                    StringBuilder output = new StringBuilder();
+                    for (int i = 0; i < jobsList.size(); i++) {
+                        Job j = jobsList.get(i);
+                        output.append(String.format("[%d]+  Running                 %s", j.id, j.command));
+                        if (i < jobsList.size() - 1) {
+                            output.append("\n");
                         }
-                    } catch (Exception e) {}
+                    }
+                    printOutput(output.toString(), redirectOutputFile, appendOutput);
                 }
             }
             else{
@@ -314,6 +343,7 @@ public class Main {
                         Process process = pb.start();
                         if (runInBackground) {
                             System.out.println("[" + jobCounter + "] " + process.pid());
+                            jobsList.add(new Job(jobCounter, process.pid(), input, "Running", process));
                             jobCounter++;
                         } else {
                             process.waitFor();
