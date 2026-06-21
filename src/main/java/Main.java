@@ -51,6 +51,7 @@ public class Main {
         inBuilt.add("jobs");
 
         String currentDir = Paths.get("").toAbsolutePath().toString();
+        int jobCounter = 1;
 
         while(true){
             System.out.print("$ ");
@@ -132,11 +133,16 @@ public class Main {
                 continue;
             }
 
+            boolean runInBackground = false;
+            if (argsList.get(argsList.size() - 1).equals("&")) {
+                runInBackground = true;
+                argsList.remove(argsList.size() - 1);
+            }
+
             String redirectOutputFile = null;
             String redirectErrorFile = null;
             boolean appendOutput = false;
             boolean appendError = false;
-            boolean runInBackground = false;
             List<String> commandArgs = new ArrayList<>();
             
             for (int i = 0; i < argsList.size(); i++) {
@@ -157,8 +163,6 @@ public class Main {
                     redirectErrorFile = argsList.get(i + 1);
                     appendError = true;
                     i++;
-                } else if (arg.equals("&") && i == argsList.size() - 1) {
-                    runInBackground = true;
                 } else {
                     commandArgs.add(arg);
                 }
@@ -308,7 +312,10 @@ public class Main {
                         pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                         
                         Process process = pb.start();
-                        if (!runInBackground) {
+                        if (runInBackground) {
+                            System.out.println("[" + jobCounter + "] " + process.pid());
+                            jobCounter++;
+                        } else {
                             process.waitFor();
                         }
                     } catch (Exception e) {
