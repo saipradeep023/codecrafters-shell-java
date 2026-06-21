@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public class Main {
     static class Job {
@@ -62,26 +63,6 @@ public class Main {
         }
     }
 
-    static void reapJobs(List<Job> jobsList, List<String> reapedLines) {
-        List<Job> toRemove = new ArrayList<>();
-        for (int i = 0; i < jobsList.size(); i++) {
-            Job j = jobsList.get(i);
-            if (j.process != null && !j.process.isAlive()) {
-                char marker = ' ';
-                if (i == jobsList.size() - 1) marker = '+';
-                else if (i == jobsList.size() - 2) marker = '-';
-                
-                String cmdStr = j.command;
-                if (cmdStr.endsWith("&")) {
-                    cmdStr = cmdStr.substring(0, cmdStr.length() - 1).trim();
-                }
-                reapedLines.add(String.format("[%d]%c  Done                    %s", j.id, marker, cmdStr));
-                toRemove.add(j);
-            }
-        }
-        jobsList.removeAll(toRemove);
-    }
-
     private static void pump(InputStream in, OutputStream out) {
         try {
             byte[] buf = new byte[8192];
@@ -105,7 +86,8 @@ public class Main {
         inBuilt.add("jobs");
 
         String[] curDir = { Paths.get("").toAbsolutePath().toString() };
-        List<Job> jobsList = new ArrayList<>();
+        // Use CopyOnWriteArrayList to prevent ConcurrentModificationException in background pipelines
+        List<Job> jobsList = new CopyOnWriteArrayList<>();
 
         while(true){
             List<Job> toRemovePrompt = new ArrayList<>();
@@ -116,7 +98,7 @@ public class Main {
                     if (i == jobsList.size() - 1) marker = '+';
                     else if (i == jobsList.size() - 2) marker = '-';
                     
-                    String cmdStr = j.command;
+                    String cmdStr = j.command.trim();
                     if (cmdStr.endsWith("&")) {
                         cmdStr = cmdStr.substring(0, cmdStr.length() - 1).trim();
                     }
@@ -223,9 +205,6 @@ public class Main {
             if (!lastCmdArgs.isEmpty() && lastCmdArgs.get(lastCmdArgs.size() - 1).equals("&")) {
                 runInBackground = true;
                 lastCmdArgs.remove(lastCmdArgs.size() - 1);
-                if (jobCommand.endsWith("&")) {
-                    jobCommand = jobCommand.substring(0, jobCommand.length() - 1).trim();
-                }
             }
 
             if (lastCmdArgs.isEmpty() && pipelineArgs.size() == 1) {
@@ -333,22 +312,32 @@ public class Main {
                 }
                 else if(cmd.equals("jobs")){
                     if (redirectErrorFile != null) initErrorFile(redirectErrorFile, appendError);
-                    List<String> reapedInJobs = new ArrayList<>();
-                    reapJobs(jobsList, reapedInJobs);
+                    
+                    List<Job> toRemoveJobs = new ArrayList<>();
                     StringBuilder output = new StringBuilder();
-                    for (String s : reapedInJobs) {
-                        output.append(s).append("\n");
-                    }
+                    
                     for (int i = 0; i < jobsList.size(); i++) {
                         Job j = jobsList.get(i);
                         char marker = ' ';
                         if (i == jobsList.size() - 1) marker = '+';
                         else if (i == jobsList.size() - 2) marker = '-';
-                        output.append(String.format("[%d]%c  Running                 %s", j.id, marker, j.command));
+                        
+                        // Check status inline, append linearly by ID.
+                        if (j.process != null && !j.process.isAlive()) {
+                            String cmdStr = j.command.trim();
+                            if (cmdStr.endsWith("&")) {
+                                cmdStr = cmdStr.substring(0, cmdStr.length() - 1).trim();
+                            }
+                            output.append(String.format("[%d]%c  Done                    %s", j.id, marker, cmdStr));
+                            toRemoveJobs.add(j);
+                        } else {
+                            output.append(String.format("[%d]%c  Running                 %s", j.id, marker, j.command));
+                        }
+                        
                         if (i < jobsList.size() - 1) output.append("\n");
                     }
+                    
                     String finalOutput = output.toString();
-                    if (finalOutput.endsWith("\n")) finalOutput = finalOutput.substring(0, finalOutput.length() - 1);
                     if (!finalOutput.isEmpty()) {
                         printOutput(finalOutput, redirectOutputFile, appendOutput);
                     } else if (redirectOutputFile != null) {
@@ -359,6 +348,8 @@ public class Main {
                             if (!appendOutput || !f.exists()) Files.writeString(f.toPath(), "", StandardOpenOption.CREATE, opt);
                         } catch (Exception e) {}
                     }
+                    
+                    jobsList.removeAll(toRemoveJobs);
                 }
                 else{
                     String pathEnv = System.getenv("PATH");
@@ -522,16 +513,25 @@ public class Main {
                                         errWriter.println("cd: " + argscmd + ": No such file or directory");
                                     }
                                 } else if (cmd.equals("jobs")) {
-                                    List<String> reapedInJobs = new ArrayList<>();
-                                    reapJobs(jobsList, reapedInJobs);
-                                    for (String s : reapedInJobs) outWriter.println(s);
+                                    List<Job> toRemoveJobs = new ArrayList<>();
                                     for (int i = 0; i < jobsList.size(); i++) {
                                         Job j = jobsList.get(i);
                                         char marker = ' ';
                                         if (i == jobsList.size() - 1) marker = '+';
                                         else if (i == jobsList.size() - 2) marker = '-';
-                                        outWriter.println(String.format("[%d]%c  Running                 %s", j.id, marker, j.command));
+                                        
+                                        if (j.process != null && !j.process.isAlive()) {
+                                            String cmdStr = j.command.trim();
+                                            if (cmdStr.endsWith("&")) {
+                                                cmdStr = cmdStr.substring(0, cmdStr.length() - 1).trim();
+                                            }
+                                            outWriter.println(String.format("[%d]%c  Done                    %s", j.id, marker, cmdStr));
+                                            toRemoveJobs.add(j);
+                                        } else {
+                                            outWriter.println(String.format("[%d]%c  Running                 %s", j.id, marker, j.command));
+                                        }
                                     }
+                                    jobsList.removeAll(toRemoveJobs);
                                 }
                             } else {
                                 String pathEnv = System.getenv("PATH");
