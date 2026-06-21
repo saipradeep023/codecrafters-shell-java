@@ -9,14 +9,15 @@ import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 
 public class Main {
-    private static void printOutput(String text, String redirectFile) {
+    private static void printOutput(String text, String redirectFile, boolean append) {
         if (redirectFile != null) {
             try {
                 File f = new File(redirectFile);
                 if (f.getParentFile() != null) {
                     f.getParentFile().mkdirs();
                 }
-                Files.writeString(f.toPath(), text + "\n", StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+                StandardOpenOption opt = append ? StandardOpenOption.APPEND : StandardOpenOption.TRUNCATE_EXISTING;
+                Files.writeString(f.toPath(), text + "\n", StandardOpenOption.CREATE, opt);
             } catch (Exception e) {
             }
         } else {
@@ -128,11 +129,18 @@ public class Main {
 
             String redirectOutputFile = null;
             String redirectErrorFile = null;
+            boolean appendOutput = false;
             List<String> commandArgs = new ArrayList<>();
+            
             for (int i = 0; i < argsList.size(); i++) {
                 String arg = argsList.get(i);
                 if ((arg.equals(">") || arg.equals("1>")) && i + 1 < argsList.size()) {
                     redirectOutputFile = argsList.get(i + 1);
+                    appendOutput = false;
+                    i++; 
+                } else if ((arg.equals(">>") || arg.equals("1>>")) && i + 1 < argsList.size()) {
+                    redirectOutputFile = argsList.get(i + 1);
+                    appendOutput = true;
                     i++; 
                 } else if (arg.equals("2>") && i + 1 < argsList.size()) {
                     redirectErrorFile = argsList.get(i + 1);
@@ -175,18 +183,18 @@ public class Main {
                         output = argscmd + ": not found";
                     }
                 }
-                printOutput(output, redirectOutputFile);
+                printOutput(output, redirectOutputFile, appendOutput);
             }
             else if(cmd.equals("exit")){
                 System.exit(0);
             }
             else if(cmd.equals("echo")){
                 if (redirectErrorFile != null) createEmptyFile(redirectErrorFile);
-                printOutput(String.join(" ", commandArgs.subList(1, commandArgs.size())), redirectOutputFile);
+                printOutput(String.join(" ", commandArgs.subList(1, commandArgs.size())), redirectOutputFile, appendOutput);
             }
             else if(cmd.equals("pwd")){
                 if (redirectErrorFile != null) createEmptyFile(redirectErrorFile);
-                printOutput(currentDir, redirectOutputFile);
+                printOutput(currentDir, redirectOutputFile, appendOutput);
             }
             else if(cmd.equals("cd")){
                 if (redirectErrorFile != null) createEmptyFile(redirectErrorFile);
@@ -246,7 +254,11 @@ public class Main {
                             if (f.getParentFile() != null) {
                                 f.getParentFile().mkdirs();
                             }
-                            pb.redirectOutput(f);
+                            if (appendOutput) {
+                                pb.redirectOutput(ProcessBuilder.Redirect.appendTo(f));
+                            } else {
+                                pb.redirectOutput(f);
+                            }
                         } else {
                             pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                         }
