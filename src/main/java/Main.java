@@ -1,7 +1,9 @@
 import java.util.Scanner;
 import java.util.HashSet;
 import java.io.File;
+import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.Files;
 
 public class Main {
     public static void main(String[] args) throws Exception {
@@ -11,6 +13,10 @@ public class Main {
         inBuilt.add("exit");
         inBuilt.add("echo");
         inBuilt.add("pwd");
+        inBuilt.add("cd");
+
+        // Maintain the current working directory explicitly
+        String currentDir = Paths.get("").toAbsolutePath().toString();
 
         while(true){
             System.out.print("$ ");
@@ -54,7 +60,32 @@ public class Main {
                 System.out.println(argscmd);
             }
             else if(cmd.equals("pwd")){
-                System.out.println(Paths.get("").toAbsolutePath().toString());
+                System.out.println(currentDir);
+            }
+            else if(cmd.equals("cd")){
+                String pathStr = argscmd;
+                
+                // Handle the ~ character for home directory
+                if (pathStr.startsWith("~")) {
+                    String homeDir = System.getenv("HOME");
+                    if (homeDir == null) {
+                        homeDir = System.getProperty("user.home");
+                    }
+                    pathStr = pathStr.replaceFirst("^~", homeDir);
+                }
+
+                Path resolvedPath;
+                if (Paths.get(pathStr).isAbsolute()) {
+                    resolvedPath = Paths.get(pathStr).normalize();
+                } else {
+                    resolvedPath = Paths.get(currentDir, pathStr).normalize();
+                }
+
+                if (Files.exists(resolvedPath) && Files.isDirectory(resolvedPath)) {
+                    currentDir = resolvedPath.toAbsolutePath().toString();
+                } else {
+                    System.out.println("cd: " + argscmd + ": No such file or directory");
+                }
             }
             else{
                 String pathEnv = System.getenv("PATH");
@@ -75,6 +106,8 @@ public class Main {
                     try {
                         String[] execArgs = input.split("\\s+");
                         ProcessBuilder pb = new ProcessBuilder(execArgs);
+                        // Make sure the subprocess executes in our maintained working directory
+                        pb.directory(new File(currentDir));
                         pb.inheritIO();
                         Process process = pb.start();
                         process.waitFor();
