@@ -6,8 +6,24 @@ import java.io.File;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
 
 public class Main {
+    private static void printOutput(String text, String redirectFile) {
+        if (redirectFile != null) {
+            try {
+                File f = new File(redirectFile);
+                if (f.getParentFile() != null) {
+                    f.getParentFile().mkdirs();
+                }
+                Files.writeString(f.toPath(), text + "\n", StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+            } catch (Exception e) {
+            }
+        } else {
+            System.out.println(text);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         Scanner scn = new Scanner(System.in);
         HashSet<String> inBuilt = new HashSet<>();
@@ -99,12 +115,29 @@ public class Main {
                 continue;
             }
 
-            String cmd = argsList.get(0);
-            String argscmd = argsList.size() > 1 ? argsList.get(1) : "";
+            String redirectFile = null;
+            List<String> commandArgs = new ArrayList<>();
+            for (int i = 0; i < argsList.size(); i++) {
+                String arg = argsList.get(i);
+                if ((arg.equals(">") || arg.equals("1>")) && i + 1 < argsList.size()) {
+                    redirectFile = argsList.get(i + 1);
+                    i++; 
+                } else {
+                    commandArgs.add(arg);
+                }
+            }
+
+            if (commandArgs.isEmpty()) {
+                continue;
+            }
+
+            String cmd = commandArgs.get(0);
+            String argscmd = commandArgs.size() > 1 ? commandArgs.get(1) : "";
 
             if(cmd.equals("type")){
+                String output = "";
                 if(inBuilt.contains(argscmd)){
-                    System.out.println(argscmd + " is a shell builtin");
+                    output = argscmd + " is a shell builtin";
                 }
                 else{
                     String pathEnv = System.getenv("PATH");
@@ -115,7 +148,7 @@ public class Main {
                         for (String dir : paths) {
                             File file = new File(dir, argscmd);
                             if (file.exists() && file.isFile() && file.canExecute()) {
-                                System.out.println(argscmd + " is " + file.getAbsolutePath());
+                                output = argscmd + " is " + file.getAbsolutePath();
                                 found = true;
                                 break;
                             }
@@ -123,18 +156,19 @@ public class Main {
                     }
                     
                     if (!found) {
-                        System.out.println(argscmd + ": not found");
+                        output = argscmd + ": not found";
                     }
                 }
+                printOutput(output, redirectFile);
             }
             else if(cmd.equals("exit")){
                 System.exit(0);
             }
             else if(cmd.equals("echo")){
-                System.out.println(String.join(" ", argsList.subList(1, argsList.size())));
+                printOutput(String.join(" ", commandArgs.subList(1, commandArgs.size())), redirectFile);
             }
             else if(cmd.equals("pwd")){
-                System.out.println(currentDir);
+                printOutput(currentDir, redirectFile);
             }
             else if(cmd.equals("cd")){
                 String pathStr = argscmd;
@@ -177,10 +211,23 @@ public class Main {
 
                 if (found) {
                     try {
-                        String[] execArgs = argsList.toArray(new String[0]);
+                        String[] execArgs = commandArgs.toArray(new String[0]);
                         ProcessBuilder pb = new ProcessBuilder(execArgs);
                         pb.directory(new File(currentDir));
-                        pb.inheritIO();
+                        
+                        if (redirectFile != null) {
+                            File f = new File(redirectFile);
+                            if (f.getParentFile() != null) {
+                                f.getParentFile().mkdirs();
+                            }
+                            pb.redirectOutput(f);
+                        } else {
+                            pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                        }
+                        
+                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                        pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                        
                         Process process = pb.start();
                         process.waitFor();
                     } catch (Exception e) {
